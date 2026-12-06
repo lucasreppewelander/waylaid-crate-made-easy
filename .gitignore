@@ -42,3 +42,6 @@ luac.out
 
 # macOS
 .DS_Store
+
+# Brainstorm mockups
+.superpowers/

@@ -4,6 +4,7 @@ ignore:
   - tests
   - screenshots
   - .gitignore
+  - docs
 
 manual-changelog:
   filename: CHANGELOG.md
