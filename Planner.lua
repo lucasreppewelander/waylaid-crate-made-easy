@@ -4,14 +4,17 @@
 
 local _, ns = ...
 
--- levels: array of { price = copper per unit, qty = number (may be math.huge) },
--- sorted by price ascending. Buys the cheapest units first.
--- Returns total cost and how many units could be bought (<= need).
+-- levels: array of { price = copper per unit, qty = number (may be math.huge),
+-- lot = true for an item auction that can only be bought whole }, sorted by
+-- price ascending. Buys the cheapest units first.
+-- Returns total cost and how many units were bought. That is at most `need`,
+-- except that a whole lot can overshoot it.
 function ns.BuyFromLevels(levels, need)
     local cost, got = 0, 0
     if not levels or need <= 0 then return 0, 0 end
     for _, level in ipairs(levels) do
         local take = math.min(level.qty, need - got)
+        if level.lot and take > 0 then take = level.qty end
         if take > 0 then
             cost = cost + take * level.price
             got = got + take
@@ -92,11 +95,14 @@ local STATUS_RANK = { complete = 1, incomplete = 2, noprice = 3 }
 function ns.PlanPaths(opts)
     local target, crates = opts.target, opts.crates or ns.CRATES
     local levelsFor, owned = opts.levelsFor, opts.owned
-    local liveCache = {}
+    -- Ask for each item's levels once per plan (price lookups aren't free)
+    local levelsCache, liveCache = {}, {}
     local function levels(id)
-        local l, isLive = levelsFor(id)
-        liveCache[id] = isLive == true
-        return l
+        if liveCache[id] == nil then
+            local l, isLive = levelsFor(id)
+            levelsCache[id], liveCache[id] = l, isLive == true
+        end
+        return levelsCache[id]
     end
 
     local usable = {}
@@ -127,7 +133,7 @@ function ns.PlanPaths(opts)
                         end
                     end
                 end
-                if leg2 then path.legs[2] = leg2 end
+                if leg2 and leg2.favor > 0 then path.legs[2] = leg2 else leg2 = nil end
                 path.status = (leg2 and leg2.complete) and "complete" or "incomplete"
             else
                 path.status = "incomplete"

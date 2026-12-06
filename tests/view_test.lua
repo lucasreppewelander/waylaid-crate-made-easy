@@ -136,3 +136,27 @@ do -- names to search for "Buy now": only what still needs buying
     and n2[2] == "Silver Bar" and n2[3] == "Waylaid Crate: Expert Fabrics" and n2[4] == "Cured Heavy Hide",
     table.concat(n2, ", "))
 end
+
+-- Target input
+local function target(text, want)
+  local got = ns.ParseTarget(text)
+  check("target " .. string.format("%q", tostring(text)), got == want, "got " .. tostring(got))
+end
+target("100", 100); target(" 1900 ", 1900); target("1,900", 1900); target("12.2", 13)
+target("", nil); target("0", nil); target("-5", nil); target("abc", nil)
+target("nan", nil); target("inf", nil); target("1e400", nil); target(nil, nil)
+target("99999", 99999); target("1000000", nil)
+
+do -- nothing listed: never reads as free or "all in bags"
+  local p = plan(100, { crateA }, { [1] = {}, [101] = {{price=462, qty=INF}} })[1]
+  local lines = ns.PathLines(p, 1, 100)
+  local t = find(lines, "total", "Total cost")
+  check("nothing listed total", t and t.right == "none listed", t and tostring(t.right))
+  check("no 'all in bags' when nothing filled", find(lines, nil, "all in bags") == nil)
+  check("no buy now when nothing listed", lines[1].button == nil)
+end
+do -- nothing listed after a live check: no pointless Check live button
+  local p = plan(100, { crateA }, { [1] = {}, [101] = {{price=462, qty=INF}} }, nil, { [1] = true, [101] = true })[1]
+  local t = find(ns.PathLines(p, 1, 100), "total", "Total cost")
+  check("live empty path has no check live", t.button == nil, tostring(t.button))
+end

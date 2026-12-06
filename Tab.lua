@@ -104,14 +104,17 @@ function BuyNow(names)
 end
 
 local function Calculate()
-    local n = tonumber(editBox:GetText())
-    if not n or n <= 0 then
+    local target = ns.ParseTarget(editBox:GetText())
+    if not target then
         state.target, state.paths = nil, nil
-        Render("Enter how much Merchant's Favor you want to earn.")
+        Render("Enter how much Merchant's Favor you want to earn (1 to 100000).")
         return
     end
-    state.target = math.ceil(n)
+    state.target = target
     state.showAll = false
+    -- Listings change as you buy, so every Calculate starts from fresh searches
+    ns.Market.ClearLive()
+    state.requested = {}
     editBox:SetText(tostring(state.target))
     editBox:ClearFocus()
     DB().target = state.target

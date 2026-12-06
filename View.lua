@@ -17,6 +17,9 @@ end
 
 -- "5 crates @ 6s", "5 crates (2 in bags) — buy 3 @ 6s", "1 crate — all in bags"
 local function BuyText(label, total, toBuy, cost)
+    if total == 0 then
+        return label .. " — none listed"
+    end
     if toBuy == 0 then
         return label .. " — all in bags"
     end
@@ -54,7 +57,8 @@ function ns.PathLines(path, rank, target)
         add("warn", "no estimate, check live", nil, { button = "checklive" })
         return lines
     end
-    add("title", Title(path, rank), nil, { button = "buynow" })
+    local nothing = path.favor == 0
+    add("title", Title(path, rank), nil, { button = (not nothing) and "buynow" or nil })
 
     for i, leg in ipairs(path.legs) do
         if i == 2 then
@@ -74,7 +78,10 @@ function ns.PathLines(path, rank, target)
     if path.favor > 0 then
         summary = summary .. " · " .. ns.FormatMoney(math.ceil(path.cost / path.favor)) .. " per Favor"
     end
-    if path.live then
+    if nothing then
+        add("total", "Total cost", "none listed",
+            { sub = summary, button = (not path.live) and "checklive" or nil })
+    elseif path.live then
         add("total", "Total cost", ns.FormatMoney(path.cost),
             { cheapest = path.cheapest == true, sub = summary .. " · live AH price" })
     else
@@ -136,4 +143,14 @@ function ns.PathBuyNames(path)
         if leg.matToBuy > 0 then names[#names + 1] = leg.bundle.name end
     end
     return names
+end
+
+-- The target box: whole Favor to earn, or nil when the text isn't a usable
+-- amount. Spaces and thousands separators are ignored; decimals round up.
+local MAX_TARGET = 100000
+function ns.ParseTarget(text)
+    if type(text) ~= "string" then return nil end
+    local n = tonumber((text:gsub("[%s,]", "")))
+    if not n or n ~= n or n <= 0 or n > MAX_TARGET then return nil end
+    return math.ceil(n)
 end

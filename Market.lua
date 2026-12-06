@@ -88,17 +88,21 @@ local function ReadCommodityLevels(itemID)
     return SortedLevels(byPrice)
 end
 
+-- Item (non-commodity) auctions: buyoutAmount is the price of the whole
+-- auction and it can only be bought whole, so each auction is its own lot.
 local function ReadItemLevels(itemKey)
-    local byPrice = {}
+    local levels = {}
     for i = 1, C_AuctionHouse.GetNumItemSearchResults(itemKey) do
         local info = C_AuctionHouse.GetItemSearchResultInfo(itemKey, i)
-        if info and info.buyoutAmount and not info.containsOwnerItem
-            and not info.containsAccountItem then
-            -- buyoutAmount is treated as the per-unit price (see plan Review Focus 5)
-            AddLevel(byPrice, info.buyoutAmount, info.quantity)
+        if info and info.buyoutAmount and info.buyoutAmount > 0
+            and (info.quantity or 0) > 0
+            and not info.containsOwnerItem and not info.containsAccountItem then
+            levels[#levels + 1] = { price = info.buyoutAmount / info.quantity,
+                                    qty = info.quantity, lot = true }
         end
     end
-    return SortedLevels(byPrice)
+    table.sort(levels, function(a, b) return a.price < b.price end)
+    return levels
 end
 
 local function NotifyWaiters()
@@ -197,6 +201,9 @@ function Market.CheckLive(itemIDs, onDone)
     local ids = {}
     for _, id in ipairs(itemIDs) do
         ids[#ids + 1] = id
+        if done[id] and not live[id] then
+            done[id] = nil -- gave up last time (timeout); try again
+        end
         if not done[id] and not queued[id] then
             queued[id] = true
             queue[#queue + 1] = id
@@ -207,6 +214,12 @@ function Market.CheckLive(itemIDs, onDone)
     if Market.Pending() > 0 then
         frame:SetScript("OnUpdate", Step)
     end
+end
+
+-- Forget live results (for example after buying, which changes the listings);
+-- the next check searches again. Searches already queued keep running.
+function Market.ClearLive()
+    wipe(live); wipe(done)
 end
 
 -- Forget live results and stop searching (the AH closed).

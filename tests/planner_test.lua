@@ -154,3 +154,28 @@ local e1 = ns.EstimateLevels(100, 7)
 check("estimate: price and count", #e1 == 1 and e1[1].price == 100 and e1[1].qty == 7)
 check("estimate: unknown count", ns.EstimateLevels(100, nil)[1].qty == math.huge)
 check("estimate: zero count", ns.EstimateLevels(100, 0)[1].qty == math.huge)
+
+-------------------------------------------------------------------------
+-- Review fixes
+-------------------------------------------------------------------------
+-- Item auctions (non-commodities) can only be bought whole
+buy("whole lot when needing part of it", {{price=6,qty=5,lot=true}}, 2, 30, 5)
+buy("lots then commodity level", {{price=5,qty=1,lot=true},{price=6,qty=5,lot=true}}, 3, 35, 6)
+
+do -- levelsFor is asked once per item per plan
+  local calls = 0
+  local paths = ns.PlanPaths({ target = 1900, level = 60,
+    levelsFor = function(id) calls = calls + 1; return {{price=100, qty=5}}, false end,
+    owned = function() return 0 end })
+  local unique = 0
+  for _, c in ipairs(ns.CRATES) do unique = unique + 1 + #c.bundles end
+  check("levelsFor memoized", calls <= unique, "calls " .. calls .. " > items " .. unique)
+end
+
+do -- a second leg that fills nothing is dropped
+  local paths = plan(1900, { crate(1, 20, 101, 10), crate(2, 30, 102, 5) },
+    { [1] = {{price=1, qty=30}}, [101] = {{price=1, qty=INF}},
+      [2] = {}, [102] = {{price=1, qty=INF}} })
+  local a = pathFor(paths, 1)
+  check("empty second leg dropped", #a.legs == 1 and a.status == "incomplete", "legs " .. #a.legs)
+end
