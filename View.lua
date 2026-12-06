@@ -1,9 +1,12 @@
 -- Pure text for the Waylaid Crates tab: turns a planned path into display
 -- lines. No WoW API calls here (tests/view_test.lua). Tab.lua draws the lines.
 --
--- A line is { kind = "title"|"detail"|"total"|"warn"|"note", left = string,
---   right = string|nil, sub = string|nil (total only: muted text after "Total cost"),
---   cheapest = bool (total only), button = "checklive"|"buynow"|nil }
+-- A line is { kind = "title"|"detail"|"warn"|"note", left = string,
+--   right = string|nil (subtotal), total = string|nil (the path's total, on
+--   its last fill row), cheapest = bool (with total), button = "checklive"|"buynow"|nil }
+-- Layout per path: title (Check live while estimated), then per crate type a
+-- crate row (the first one carries Buy now) and a fill row (the last one
+-- carries the total).
 
 local _, ns = ...
 
@@ -58,38 +61,24 @@ function ns.PathLines(path, rank, target)
         return lines
     end
     local nothing = path.favor == 0
-    -- Check live sits on the title row; Buy now sits next to the total
     add("title", Title(path, rank), nil, { button = (not path.live) and "checklive" or nil })
 
+    local fillRow
     for i, leg in ipairs(path.legs) do
         if i == 2 then
             add("detail", "then, when " .. path.legs[1].crate.short .. " run out:")
         end
         local bought = math.max(leg.crateGot, 0)
         add("detail", BuyText(Plural(leg.crates, "crate"), leg.crates, bought, leg.crateCost),
-            bought > 0 and ns.FormatMoney(leg.crateCost) or nil)
+            bought > 0 and ns.FormatMoney(leg.crateCost) or nil,
+            { button = (i == 1 and not nothing) and "buynow" or nil })
         local matTotal = leg.crates * leg.bundle.qty
-        add("detail", BuyText("fill: " .. matTotal .. " " .. leg.bundle.name, matTotal,
+        fillRow = add("detail", BuyText("fill: " .. matTotal .. " " .. leg.bundle.name, matTotal,
                 math.max(leg.matGot, 0), leg.matCost),
             leg.matGot > 0 and ns.FormatMoney(leg.matCost) or nil)
     end
-
-    -- Favor and price per Favor sit next to "Total cost" in small muted text
-    local summary = path.favor .. " Favor"
-    if path.favor > 0 then
-        summary = summary .. " · " .. ns.FormatMoney(math.ceil(path.cost / path.favor)) .. " per Favor"
-    end
-    if nothing then
-        add("total", "Total cost", "none listed", { sub = summary })
-    elseif path.live then
-        add("total", "Total cost", ns.FormatMoney(path.cost),
-            { cheapest = path.cheapest == true, button = "buynow",
-              sub = summary .. " · live AH price" })
-    else
-        add("total", "Total cost", ns.FormatMoney(path.cost),
-            { cheapest = path.cheapest == true, button = "buynow",
-              sub = summary .. " · estimate, may change with how many you need" })
-    end
+    fillRow.total = nothing and "none listed" or ns.FormatMoney(path.cost)
+    fillRow.cheapest = path.cheapest == true
 
     if path.status == "incomplete" then
         add("warn", "reaches " .. path.favor .. " of " .. target .. " Favor — not enough listed")

@@ -19,10 +19,11 @@ local COLORS = {
     total = "|cffffd100",
 }
 local FONTS = {
-    title = "GameFontHighlight", total = "GameFontNormal",
+    title = "GameFontHighlight",
     detail = "GameFontHighlightSmall", warn = "GameFontHighlightSmall", note = "GameFontHighlightSmall",
 }
-local LINE_HEIGHTS = { total = 18, separator = 9 }
+local LINE_HEIGHTS = { separator = 9 }
+local TOTAL_FONT = "GameFontNormal"
 local SEARCH_CALLER = "Waylaid Crates"
 
 local panel, scrollFrame, content, editBox, statusText, noteText
@@ -138,10 +139,6 @@ local function GetLine(i)
     line.left:SetJustifyH("LEFT")
     line.right = line:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     line.right:SetPoint("RIGHT", -4, 0)
-    -- Muted text right after "Total cost" (Favor, price per Favor, estimate/live)
-    line.sub = line:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    line.sub:SetPoint("LEFT", line.left, "RIGHT", 10, 0)
-    line.sub:SetJustifyH("LEFT")
     line.right:SetJustifyH("RIGHT")
     -- Middle column: crate and material subtotals, kept apart from the total
     line.mid = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -154,6 +151,7 @@ local function GetLine(i)
     line.sep:SetColorTexture(0.6, 0.5, 0.25, 0.6)
     line.button = CreateFrame("Button", nil, line, "UIPanelButtonTemplate")
     line.button:SetSize(BUTTON_WIDTH, LINE_HEIGHT + 2)
+    line.button:SetPoint("RIGHT", line, "RIGHT", -4, 0)
     linePool[i] = line
     return line
 end
@@ -165,33 +163,23 @@ local function DrawLine(i, y, spec)
     line.sep:SetShown(spec.kind == "separator")
     local font = FONTS[spec.kind] or "GameFontHighlight"
     line.left:SetFontObject(font)
-    line.right:SetFontObject(font)
+    line.right:SetFontObject(spec.total and TOTAL_FONT or font)
     line.mid:SetFontObject(font)
     line:ClearAllPoints()
     line:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
     line:SetPoint("RIGHT", content, "RIGHT", 0, 0)
     local indent = spec.indent and "      " or ""
     line.left:SetText(indent .. (spec.color or COLORS.detail) .. (spec.left or "") .. "|r")
-    line.sub:SetText(spec.sub or "")
-    -- Detail lines (crate/material subtotals) go in the middle column; the
-    -- right column is reserved for each path's total
+    -- Three columns: what to buy | crate/material subtotal | path total or button
     local money = spec.right and ((spec.color or COLORS.detail) .. spec.right .. "|r") or ""
     if spec.kind == "detail" then
         line.mid:SetText(money)
-        line.right:SetText("")
+        line.right:SetText(spec.total and (spec.totalColor .. spec.total .. "|r") or "")
     else
         line.mid:SetText("")
         line.right:SetText(money)
     end
     if spec.onClick then
-        -- Buy now sits in the middle column, beside the total; other buttons
-        -- (Check live, Show all) sit at the right edge
-        line.button:ClearAllPoints()
-        if spec.kind == "total" then
-            line.button:SetPoint("RIGHT", line, "RIGHT", -TOTAL_COLUMN, 0)
-        else
-            line.button:SetPoint("RIGHT", line, "RIGHT", -4, 0)
-        end
         line.button:SetText(spec.buttonText or "Check live")
         line.button:SetScript("OnClick", spec.onClick)
         line.button:Show()
@@ -222,11 +210,10 @@ function Render(message)
                 local color = COLORS[l.kind]
                 if l.kind == "title" and path.status == "noprice" then
                     color = COLORS.noprice
-                elseif l.kind == "total" and l.cheapest then
-                    color = COLORS.cheapest
                 end
-                local spec = { kind = l.kind, left = l.left, right = l.right, sub = l.sub, color = color,
-                    indent = l.kind ~= "title" and l.kind ~= "total" }
+                local spec = { kind = l.kind, left = l.left, right = l.right, color = color,
+                    indent = l.kind ~= "title", total = l.total,
+                    totalColor = l.cheapest and COLORS.cheapest or COLORS.total }
                 if l.button == "checklive" then
                     spec.onClick = function() CheckPath(path) end
                 elseif l.button == "buynow" then
