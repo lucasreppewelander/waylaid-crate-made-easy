@@ -1,6 +1,6 @@
 # Waylaid Crates Made Easy
 
-A World of Warcraft Forever addon that shows which bundle is cheapest to fill a Waylaid Crate with.
+A World of Warcraft Forever addon that shows which bundle is cheapest to fill a Waylaid Crate with, and the cheapest way to earn a target amount of Merchant's Favor.
 
 Hover any Waylaid Crate and a block is added to its tooltip. Each bundle the crate accepts gets its own line, showing how many of that item you have in your bags and what the whole bundle costs at the auction house, using [Auctionator](https://www.curseforge.com/wow/addons/auctionator) prices. The cheapest bundle is shown in green.
 
@@ -17,6 +17,21 @@ Hover any Waylaid Crate and a block is added to its tooltip. Each bundle the cra
 - **Without Auctionator** you still get the bag counts.
 
 ![A crate where Auctionator has no prices yet](screenshots/tooltip.png)
+
+## Waylaid Crates tab
+
+Open the auction house and click the **Waylaid Crates** tab. Type how much Merchant's Favor you want to earn and click **Calculate**.
+
+You get a ranked list of **paths**. Each path is one crate type and the one material to fill it with, for example "5 Journeyman Ingots crates + 50 Silver Bar". It shows how many crates and how much material to buy, what each costs, and the total. The cheapest path is green.
+
+- **Bags count.** Crates and materials you already carry reduce what you need to buy.
+- **Big targets.** When one crate type runs out on the auction house, the path continues with a second crate type, for example "30 Journeyman Ingots, then 44 Expert Fabrics".
+- **Estimate first, then live prices.** The list appears straight away using Auctionator's prices. The addon then searches the auction house for the top 5 paths and recalculates them by buying through the real listings, cheapest first. Paths marked "estimate" are approximate and may change with how many you need. Click **Check live** to price any of them.
+- **Warnings.** A path shows "only X of Y listed" when the auction house doesn't have enough, and "reaches X of Y Favor" when it can't reach your target at all. Such paths rank below complete paths.
+- **Your level.** Crates you're too low level to fill are left out.
+- **Favor values** come from player reports: white crates give 5, 10 or 15 Favor (Apprentice, Journeyman, Expert) and green crates give 10, 20 or 30. Artisan values (20 and 40) aren't confirmed yet.
+
+Without Auctionator the tab still works, but every path needs a **Check live** first.
 
 ## Installation
 
