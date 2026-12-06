@@ -27,7 +27,7 @@ Accuracy matters: the numbers should be as close as possible to what the purchas
 
 ## Non-goals
 
-- Mixing several crate types or several materials in one plan. The user explicitly wants single-crate-type paths.
+- Mixing crate types freely. A path uses one crate type and adds a second only when the first runs out on the AH, never more than two.
 - Buying anything automatically. The addon only tells you what to buy.
 - Counting the bank, or alts' bags.
 - Crafting costs. A crafted material, such as Silver Bar, is priced at its AH price; the addon doesn't work out the cost of smelting it yourself.
@@ -51,6 +51,18 @@ For every crate type that the character can use, and for every bundle option of 
 - `cost = cost of buying cratesToBuy crates + cost of buying materialToBuy units of the material`
 
 A path is one crate type with its **cheapest** bundle, measured by the cost to buy for this target. Only that bundle is shown, so each crate type appears at most once in the list.
+
+### Big targets: a second crate type when the first runs out
+
+Targets can be any size, for example 1900 Favor. At that size the first crate type, or its material, often runs out of AH listings.
+
+The user decided: **when the first crate type runs out, the path continues with a second crate type** for the remaining Favor.
+
+- The path buys as many of the first crate type as can actually be bought and filled. The limit is whichever runs out first, the crates or the material, plus what's in your bags.
+- The remaining Favor is covered by a second crate type, chosen as the one with the cheapest cost per Favor for that remainder, using its own cheapest bundle and the same buy-up-the-price-levels costing.
+- **My call:** at most **two** crate types per path, so a path is at most four things to buy. If both run out, the path is incomplete: it ranks below complete paths and shows "reaches X of Y Favor".
+- Each path is still named after its first crate type, so each crate type leads at most one path. A path shows its second crate type as a second group, under a line like "then, when Journeyman Ingots run out:".
+- **During estimates:** "runs out" comes from Auctionator's listed count. **During live checks:** it comes from the actual listings. The live check of a two-type path searches all four items.
 
 Paths are dropped when the crate's required level is above the character's level.
 
@@ -131,6 +143,7 @@ Each bundle needs the **item ID** of its material, not just the name, because pr
 - The target is an amount of Merchant's Favor that the user types in. It means **Favor to earn**, not a balance to reach. The Favor you already have is not subtracted, and the tab doesn't read the currency balance.
 - The plan shows the cost and the amounts to buy, for both crates and materials.
 - Results are **paths**: one crate type and one material each, ranked by cost, grouped by crate as in mockup A. There are few options and no mixed shopping lists.
+- Targets can be any size, for example 1900. When a path's crate type runs out on the AH, the path continues with a second crate type.
 - When more is needed than is listed at the lowest price, the plan uses the next price up where possible and shows a warning. Where it can't, it says the numbers are approximate and may change with how many you need. Accuracy is the priority.
 - The plan uses Auctionator's data.
 - The addon is symlinked into the Forever AddOns folder for testing; this is already done.
