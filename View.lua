@@ -58,7 +58,8 @@ function ns.PathLines(path, rank, target)
         return lines
     end
     local nothing = path.favor == 0
-    add("title", Title(path, rank), nil, { button = (not nothing) and "buynow" or nil })
+    -- Check live sits on the title row; Buy now sits next to the total
+    add("title", Title(path, rank), nil, { button = (not path.live) and "checklive" or nil })
 
     for i, leg in ipairs(path.legs) do
         if i == 2 then
@@ -79,14 +80,14 @@ function ns.PathLines(path, rank, target)
         summary = summary .. " · " .. ns.FormatMoney(math.ceil(path.cost / path.favor)) .. " per Favor"
     end
     if nothing then
-        add("total", "Total cost", "none listed",
-            { sub = summary, button = (not path.live) and "checklive" or nil })
+        add("total", "Total cost", "none listed", { sub = summary })
     elseif path.live then
         add("total", "Total cost", ns.FormatMoney(path.cost),
-            { cheapest = path.cheapest == true, sub = summary .. " · live AH price" })
+            { cheapest = path.cheapest == true, button = "buynow",
+              sub = summary .. " · live AH price" })
     else
         add("total", "Total cost", ns.FormatMoney(path.cost),
-            { cheapest = path.cheapest == true, button = "checklive",
+            { cheapest = path.cheapest == true, button = "buynow",
               sub = summary .. " · estimate, may change with how many you need" })
     end
 

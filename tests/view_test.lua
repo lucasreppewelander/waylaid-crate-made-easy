@@ -42,7 +42,7 @@ do -- single leg, estimate
   check("title", lines[1].kind == "title" and plain(lines[1].left) == "1  Journeyman Ingots — 5 crates",
     plain(lines[1].left))
   check("title has no cost", lines[1].right == nil, tostring(lines[1].right))
-  check("title buy now button", lines[1].button == "buynow")
+  check("title has check live button (estimate)", lines[1].button == "checklive")
   local total = find(lines, "total", "Total cost")
   check("total line", total ~= nil and plain(total.right) == "2g 61s 00c", total and plain(total.right))
   check("total cheapest flag", total.cheapest == true)
@@ -52,7 +52,7 @@ do -- single leg, estimate
   check("summary next to total (estimate)", t and plain(t.sub):find("100 Favor · 2s 61c per Favor · estimate", 1, true) == 1,
     t and plain(t.sub))
   check("no separate summary line", find(lines, "note", "Favor ·") == nil)
-  check("check live button on total line", t.button == "checklive")
+  check("buy now button on total line", t.button == "buynow")
   local btn
   for _, l in ipairs(lines) do if l.button == "checklive" then btn = l end end
   check("estimate has check live button", btn ~= nil)
@@ -153,10 +153,11 @@ do -- nothing listed: never reads as free or "all in bags"
   local t = find(lines, "total", "Total cost")
   check("nothing listed total", t and t.right == "none listed", t and tostring(t.right))
   check("no 'all in bags' when nothing filled", find(lines, nil, "all in bags") == nil)
-  check("no buy now when nothing listed", lines[1].button == nil)
+  local tt = find(lines, "total", "Total cost")
+  check("no buy now when nothing listed", tt.button == nil and lines[1].button == "checklive")
 end
 do -- nothing listed after a live check: no pointless Check live button
   local p = plan(100, { crateA }, { [1] = {}, [101] = {{price=462, qty=INF}} }, nil, { [1] = true, [101] = true })[1]
   local t = find(ns.PathLines(p, 1, 100), "total", "Total cost")
-  check("live empty path has no check live", t.button == nil, tostring(t.button))
+  check("live empty path has no buttons", t.button == nil and ns.PathLines(p, 1, 100)[1].button == nil)
 end

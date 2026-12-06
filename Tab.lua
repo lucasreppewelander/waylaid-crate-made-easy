@@ -154,7 +154,6 @@ local function GetLine(i)
     line.sep:SetColorTexture(0.6, 0.5, 0.25, 0.6)
     line.button = CreateFrame("Button", nil, line, "UIPanelButtonTemplate")
     line.button:SetSize(BUTTON_WIDTH, LINE_HEIGHT + 2)
-    line.button:SetPoint("RIGHT", line.right, "LEFT", -8, 0)
     linePool[i] = line
     return line
 end
@@ -185,6 +184,14 @@ local function DrawLine(i, y, spec)
         line.right:SetText(money)
     end
     if spec.onClick then
+        -- Buy now sits in the middle column, beside the total; other buttons
+        -- (Check live, Show all) sit at the right edge
+        line.button:ClearAllPoints()
+        if spec.kind == "total" then
+            line.button:SetPoint("RIGHT", line, "RIGHT", -TOTAL_COLUMN, 0)
+        else
+            line.button:SetPoint("RIGHT", line, "RIGHT", -4, 0)
+        end
         line.button:SetText(spec.buttonText or "Check live")
         line.button:SetScript("OnClick", spec.onClick)
         line.button:Show()
