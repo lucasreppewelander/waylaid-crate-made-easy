@@ -332,7 +332,11 @@ local function CreatePanel()
     bg:ClearAllPoints()
     bg:SetPoint("TOPLEFT", 2, -2)
     bg:SetPoint("BOTTOMRIGHT", -2, 2)
-    if not (bg.SetAtlas and pcall(bg.SetAtlas, bg, "auctionhouse-background-index")) then
+    local ok, applied = false, false
+    if bg.SetAtlas then
+        ok, applied = pcall(bg.SetAtlas, bg, "auctionhouse-background-index")
+    end
+    if not ok or applied == false then -- SetAtlas returns false for an unknown atlas
         bg:SetColorTexture(0, 0, 0, 0.45)
     end
 
