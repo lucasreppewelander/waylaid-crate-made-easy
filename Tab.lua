@@ -18,10 +18,10 @@ local COLORS = {
     total = "|cffffd100",
 }
 local FONTS = {
-    title = "GameFontHighlight", total = "GameFontNormalLarge",
+    title = "GameFontHighlight", total = "GameFontNormal",
     detail = "GameFontHighlightSmall", warn = "GameFontHighlightSmall", note = "GameFontHighlightSmall",
 }
-local LINE_HEIGHTS = { total = 22, separator = 9 }
+local LINE_HEIGHTS = { total = 18, separator = 9 }
 local SEARCH_CALLER = "Waylaid Crates"
 
 local panel, scrollFrame, content, editBox, statusText, noteText
@@ -134,6 +134,10 @@ local function GetLine(i)
     line.left:SetJustifyH("LEFT")
     line.right = line:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     line.right:SetPoint("RIGHT", -4, 0)
+    -- Muted text right after "Total cost" (Favor, price per Favor, estimate/live)
+    line.sub = line:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    line.sub:SetPoint("LEFT", line.left, "RIGHT", 10, 0)
+    line.sub:SetJustifyH("LEFT")
     line.right:SetJustifyH("RIGHT")
     line.sep = line:CreateTexture(nil, "ARTWORK")
     line.sep:SetHeight(1)
@@ -160,6 +164,7 @@ local function DrawLine(i, y, spec)
     line:SetPoint("RIGHT", content, "RIGHT", 0, 0)
     local indent = spec.indent and "      " or ""
     line.left:SetText(indent .. (spec.color or COLORS.detail) .. (spec.left or "") .. "|r")
+    line.sub:SetText(spec.sub or "")
     line.right:SetText(spec.right and ((spec.color or COLORS.detail) .. spec.right .. "|r") or "")
     if spec.onClick then
         line.button:SetText(spec.buttonText or "Check live")
@@ -195,7 +200,7 @@ function Render(message)
                 elseif l.kind == "total" and l.cheapest then
                     color = COLORS.cheapest
                 end
-                local spec = { kind = l.kind, left = l.left, right = l.right, color = color,
+                local spec = { kind = l.kind, left = l.left, right = l.right, sub = l.sub, color = color,
                     indent = l.kind ~= "title" and l.kind ~= "total" }
                 if l.button == "checklive" then
                     spec.onClick = function() CheckPath(path) end
@@ -237,9 +242,6 @@ local function CreatePanel()
     panel:SetPoint("BOTTOMRIGHT", AuctionHouseFrame, "BOTTOMRIGHT", -12, 32)
     panel:Hide()
 
-    local bg = panel:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0, 0, 0, 0.45)
 
     local label = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     label:SetPoint("TOPLEFT", 12, -14)
@@ -266,8 +268,15 @@ local function CreatePanel()
     noteText:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -10)
 
     scrollFrame = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
-    scrollFrame:SetPoint("TOPLEFT", 8, -56)
+    scrollFrame:SetPoint("TOPLEFT", 8, -64)
     scrollFrame:SetPoint("BOTTOMRIGHT", -30, 8)
+
+    -- Dark background only behind the list of paths, so the target row sits
+    -- above it rather than looking attached to the first path
+    local listBg = panel:CreateTexture(nil, "BACKGROUND")
+    listBg:SetPoint("TOPLEFT", scrollFrame, "TOPLEFT", -6, 6)
+    listBg:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
+    listBg:SetColorTexture(0, 0, 0, 0.45)
     content = CreateFrame("Frame", nil, scrollFrame)
     content:SetSize(1, 1)
     scrollFrame:SetScrollChild(content)

@@ -2,7 +2,8 @@
 -- lines. No WoW API calls here (tests/view_test.lua). Tab.lua draws the lines.
 --
 -- A line is { kind = "title"|"detail"|"total"|"warn"|"note", left = string,
---   right = string|nil, cheapest = bool (total only), button = "checklive"|"buynow"|nil }
+--   right = string|nil, sub = string|nil (total only: muted text after "Total cost"),
+--   cheapest = bool (total only), button = "checklive"|"buynow"|nil }
 
 local _, ns = ...
 
@@ -68,7 +69,19 @@ function ns.PathLines(path, rank, target)
             leg.matGot > 0 and ns.FormatMoney(leg.matCost) or nil)
     end
 
-    add("total", "Total cost", ns.FormatMoney(path.cost), { cheapest = path.cheapest == true })
+    -- Favor and price per Favor sit next to "Total cost" in small muted text
+    local summary = path.favor .. " Favor"
+    if path.favor > 0 then
+        summary = summary .. " · " .. ns.FormatMoney(math.ceil(path.cost / path.favor)) .. " per Favor"
+    end
+    if path.live then
+        add("total", "Total cost", ns.FormatMoney(path.cost),
+            { cheapest = path.cheapest == true, sub = summary .. " · live AH price" })
+    else
+        add("total", "Total cost", ns.FormatMoney(path.cost),
+            { cheapest = path.cheapest == true, button = "checklive",
+              sub = summary .. " · estimate, may change with how many you need" })
+    end
 
     if path.status == "incomplete" then
         add("warn", "reaches " .. path.favor .. " of " .. target .. " Favor — not enough listed")
@@ -82,17 +95,6 @@ function ns.PathLines(path, rank, target)
             add("warn", "only " .. leg.matListed .. " of " .. leg.matWanted .. " "
                 .. leg.bundle.name .. " listed")
         end
-    end
-
-    local summary = path.favor .. " Favor"
-    if path.favor > 0 then
-        summary = summary .. " · " .. ns.FormatMoney(math.ceil(path.cost / path.favor)) .. " per Favor"
-    end
-    if path.live then
-        add("note", summary .. " · live AH price")
-    else
-        add("note", summary .. " · estimate — approximate, may change with how many you need",
-            nil, { button = "checklive" })
     end
 
     for _, leg in ipairs(path.legs) do

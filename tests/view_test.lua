@@ -48,7 +48,11 @@ do -- single leg, estimate
   check("total cheapest flag", total.cheapest == true)
   check("crate line", find(lines, "detail", "5 crates @ 6s 00c") ~= nil)
   check("fill line", find(lines, "detail", "fill: 50 Silver Bar @ 4s 62c") ~= nil)
-  check("summary estimate", find(lines, "note", "100 Favor · 2s 61c per Favor · estimate") ~= nil)
+  local t = find(lines, "total", "Total cost")
+  check("summary next to total (estimate)", t and plain(t.sub):find("100 Favor · 2s 61c per Favor · estimate", 1, true) == 1,
+    t and plain(t.sub))
+  check("no separate summary line", find(lines, "note", "Favor ·") == nil)
+  check("check live button on total line", t.button == "checklive")
   local btn
   for _, l in ipairs(lines) do if l.button == "checklive" then btn = l end end
   check("estimate has check live button", btn ~= nil)
@@ -60,7 +64,9 @@ do -- live, with bags
   local lines = ns.PathLines(p, 1, 100)
   check("bags crate line", find(lines, "detail", "5 crates (2 in bags) — buy 3 @ 6s 00c") ~= nil)
   check("bags fill line", find(lines, "detail", "fill: 50 Silver Bar (15 in bags) — buy 35 @ 4s 62c") ~= nil)
-  check("summary live", find(lines, "note", "· live AH price") ~= nil)
+  local t = find(lines, "total", "Total cost")
+  check("summary next to total (live)", t and plain(t.sub) == "100 Favor · 1s 80c per Favor · live AH price",
+    t and plain(t.sub))
   local btn
   for _, l in ipairs(lines) do if l.button == "checklive" then btn = l end end
   check("live path has no check live button", btn == nil)
