@@ -6,7 +6,6 @@ local ADDON_NAME, ns = ...
 
 local GetItemCount = (C_Item and C_Item.GetItemCount) or GetItemCount
 
-local TOP_SHOWN = 3        -- paths shown before "Show all"
 local AUTO_LIVE = 5        -- paths live-checked automatically
 local DEFAULT_TARGET = 100
 local LINE_HEIGHT = 16
@@ -28,7 +27,7 @@ local SEARCH_CALLER = "Waylaid Crates"
 
 local panel, scrollFrame, content, editBox, statusText, noteText, checkButton
 local linePool = {}
-local state = { paths = nil, target = nil, showAll = false, requested = {} }
+local state = { paths = nil, target = nil, requested = {} }
 
 local function HasAuctionator()
     return Auctionator and Auctionator.API and Auctionator.API.v1 and true or false
@@ -55,12 +54,11 @@ local function Replan()
     })
 end
 
--- Paths currently on screen (top 3, or all after "Show all")
+-- Paths on screen (all of them)
 local function ShownPaths()
     local shown = {}
     if not state.paths then return shown end
-    local limit = state.showAll and #state.paths or math.min(TOP_SHOWN, #state.paths)
-    for i = 1, limit do shown[i] = state.paths[i] end
+    for i = 1, #state.paths do shown[i] = state.paths[i] end
     return shown
 end
 
@@ -142,7 +140,6 @@ local function Calculate()
         return
     end
     state.target = target
-    state.showAll = false
     -- Listings change as you buy, so every Calculate starts from fresh searches
     ns.Market.ClearLive()
     state.requested = {}
@@ -233,7 +230,7 @@ function Render(message)
         if #state.paths == 0 then
             specs[#specs + 1] = { left = "No crates you can fill at your level.", color = COLORS.warn }
         end
-        local limit = state.showAll and #state.paths or math.min(TOP_SHOWN, #state.paths)
+        local limit = #state.paths
         for rank = 1, limit do
             local path = state.paths[rank]
             for _, l in ipairs(ns.PathLines(path, rank, state.target)) do
@@ -257,13 +254,6 @@ function Render(message)
                 specs[#specs + 1] = spec
             end
             specs[#specs + 1] = { kind = "separator" }
-        end
-        if limit < #state.paths then
-            specs[#specs + 1] = {
-                left = (#state.paths - limit) .. " more paths", color = COLORS.note,
-                buttonText = "Show all", right = "",
-                onClick = function() state.showAll = true; Render() end,
-            }
         end
     end
 
