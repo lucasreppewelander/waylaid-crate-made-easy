@@ -160,3 +160,11 @@ function ns.PlanPaths(opts)
     if paths[1] and paths[1].status == "complete" then paths[1].cheapest = true end
     return paths
 end
+
+-- One price level from Auctionator's data: its lowest price, and how many were
+-- listed at the last scan (unknown or 0 -> assume enough). nil without a price.
+function ns.EstimateLevels(price, available)
+    if not price then return nil end
+    if not available or available <= 0 then available = math.huge end
+    return { { price = price, qty = available } }
+end

@@ -167,6 +167,8 @@ local function GetPrice(itemID)
     return nil
 end
 
+ns.GetAuctionatorPrice = GetPrice
+
 local FormatMoney = ns.FormatMoney
 
 local function TooltipTexts(tooltip)

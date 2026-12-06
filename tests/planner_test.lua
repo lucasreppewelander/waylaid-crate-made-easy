@@ -147,3 +147,10 @@ do -- real data smoke test: every usable crate gets a path
   check("real data: 30 paths", #paths == 30, "got " .. #paths)
   check("real data: all complete", paths[30].status == "complete")
 end
+
+-- EstimateLevels (Auctionator lowest price + listed count -> one price level)
+check("estimate: no price", ns.EstimateLevels(nil, 5) == nil)
+local e1 = ns.EstimateLevels(100, 7)
+check("estimate: price and count", #e1 == 1 and e1[1].price == 100 and e1[1].qty == 7)
+check("estimate: unknown count", ns.EstimateLevels(100, nil)[1].qty == math.huge)
+check("estimate: zero count", ns.EstimateLevels(100, 0)[1].qty == math.huge)
