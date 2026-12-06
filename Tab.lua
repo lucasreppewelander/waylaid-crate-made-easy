@@ -322,10 +322,19 @@ local function CreatePanel()
 
     -- Dark background only behind the list of paths, so the target row sits
     -- above it rather than looking attached to the first path
-    local listBg = panel:CreateTexture(nil, "BACKGROUND")
-    listBg:SetPoint("TOPLEFT", scrollFrame, "TOPLEFT", -6, 6)
-    listBg:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
-    listBg:SetColorTexture(0, 0, 0, 0.45)
+    -- Same look as the other AH tabs: Blizzard's inset border and the auction
+    -- house background art (shaded edges). Falls back to a flat dark fill.
+    local inset = CreateFrame("Frame", nil, panel, "InsetFrameTemplate")
+    inset:SetPoint("TOPLEFT", scrollFrame, "TOPLEFT", -6, 6)
+    inset:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
+    inset:SetFrameLevel(math.max(scrollFrame:GetFrameLevel() - 1, 0))
+    local bg = inset.Bg or inset:CreateTexture(nil, "BACKGROUND")
+    bg:ClearAllPoints()
+    bg:SetPoint("TOPLEFT", 2, -2)
+    bg:SetPoint("BOTTOMRIGHT", -2, 2)
+    if not (bg.SetAtlas and pcall(bg.SetAtlas, bg, "auctionhouse-background-index")) then
+        bg:SetColorTexture(0, 0, 0, 0.45)
+    end
 
     -- Column headings, above the dark list background
     local function Heading(text, point, relPoint, x)
