@@ -241,13 +241,13 @@ end
 
 local function CreatePanel()
     panel = CreateFrame("Frame", "WaylaidCratesMadeEasyTab", AuctionHouseFrame)
-    panel:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPLEFT", 12, -64)
+    panel:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPLEFT", 12, -60)
     panel:SetPoint("BOTTOMRIGHT", AuctionHouseFrame, "BOTTOMRIGHT", -12, 32)
     panel:Hide()
 
 
     local label = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    label:SetPoint("TOPLEFT", 12, -14)
+    label:SetPoint("TOPLEFT", 12, -4)
     label:SetText("Target Merchant's Favor:")
 
     editBox = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
@@ -268,10 +268,10 @@ local function CreatePanel()
     statusText:SetPoint("LEFT", calc, "RIGHT", 12, 0)
 
     noteText = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    noteText:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -10)
+    noteText:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -6)
 
     scrollFrame = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
-    scrollFrame:SetPoint("TOPLEFT", 8, -64)
+    scrollFrame:SetPoint("TOPLEFT", 8, -38)
     scrollFrame:SetPoint("BOTTOMRIGHT", -30, 8)
 
     -- Dark background only behind the list of paths, so the target row sits
