@@ -155,6 +155,22 @@ end
 -- Drawing
 ---------------------------------------------------------------------------
 
+-- One physical pixel tall, at a whole-pixel offset from the row's top, so it
+-- looks the same on every row whatever the UI scale.
+local function PlaceSeparator(line)
+    local sep = line.sep
+    sep:ClearAllPoints()
+    if PixelUtil then
+        PixelUtil.SetPoint(sep, "TOPLEFT", line, "TOPLEFT", 4, -4)
+        PixelUtil.SetPoint(sep, "TOPRIGHT", line, "TOPRIGHT", -4, -4)
+        PixelUtil.SetHeight(sep, 1)
+    else
+        sep:SetPoint("TOPLEFT", line, "TOPLEFT", 4, -4)
+        sep:SetPoint("TOPRIGHT", line, "TOPRIGHT", -4, -4)
+        sep:SetHeight(1)
+    end
+end
+
 local function GetLine(i)
     local line = linePool[i]
     if line then return line end
@@ -171,10 +187,10 @@ local function GetLine(i)
     line.mid:SetPoint("RIGHT", line, "RIGHT", -TOTAL_COLUMN, 0)
     line.mid:SetJustifyH("RIGHT")
     line.sep = line:CreateTexture(nil, "ARTWORK")
-    line.sep:SetHeight(1)
-    line.sep:SetPoint("LEFT", 4, 0)
-    line.sep:SetPoint("RIGHT", -4, 0)
     line.sep:SetColorTexture(0.6, 0.5, 0.25, 0.6)
+    -- Don't let texture snapping round a 1px line to 0 or 2 pixels
+    if line.sep.SetSnapToPixelGrid then line.sep:SetSnapToPixelGrid(false) end
+    if line.sep.SetTexelSnappingBias then line.sep:SetTexelSnappingBias(0) end
     line.button = CreateFrame("Button", nil, line, "UIPanelButtonTemplate")
     line.button:SetSize(BUTTON_WIDTH, LINE_HEIGHT + 2)
     line.button:SetPoint("RIGHT", line, "RIGHT", -4, 0)
@@ -187,12 +203,17 @@ local function DrawLine(i, y, spec)
     local height = LINE_HEIGHTS[spec.kind] or LINE_HEIGHT
     line:SetHeight(height)
     line.sep:SetShown(spec.kind == "separator")
+    if spec.kind == "separator" then PlaceSeparator(line) end
     local font = FONTS[spec.kind] or "GameFontHighlight"
     line.left:SetFontObject(font)
     line.right:SetFontObject(spec.total and TOTAL_FONT or font)
     line.mid:SetFontObject(font)
     line:ClearAllPoints()
-    line:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+    if PixelUtil then
+        PixelUtil.SetPoint(line, "TOPLEFT", content, "TOPLEFT", 0, -y)
+    else
+        line:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+    end
     line:SetPoint("RIGHT", content, "RIGHT", 0, 0)
     local indent = spec.indent and "      " or ""
     line.left:SetText(indent .. (spec.color or COLORS.detail) .. (spec.left or "") .. "|r")
