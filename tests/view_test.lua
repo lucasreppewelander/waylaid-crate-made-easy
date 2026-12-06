@@ -1,0 +1,111 @@
+-- Run from repo root: luajit tests/view_test.lua
+local ns = {}
+for _, f in ipairs({ "Parse.lua", "Data.lua", "Planner.lua", "View.lua" }) do
+  assert(loadfile(f))("WaylaidCratesMadeEasy", ns)
+end
+
+local function check(name, ok, detail)
+  print((ok and "PASS " or "FAIL ") .. name .. ((not ok and detail) and (" — " .. detail) or ""))
+  if not ok then os.exit(1) end
+end
+-- Strip coin icons so money reads like "4s 62c" in assertions
+local function plain(s)
+  s = s or ""
+  s = s:gsub(" |TInterface\\MoneyFrame\\UI%-GoldIcon[^|]*|t", "g")
+  s = s:gsub(" |TInterface\\MoneyFrame\\UI%-SilverIcon[^|]*|t", "s")
+  s = s:gsub(" |TInterface\\MoneyFrame\\UI%-CopperIcon[^|]*|t", "c")
+  return s
+end
+local function find(lines, kind, pattern)
+  for _, l in ipairs(lines) do
+    if (not kind or l.kind == kind) and plain(l.left):find(pattern, 1, true) then return l end
+  end
+end
+
+local INF = math.huge
+local crateA = { id = 1, short = "Journeyman Ingots", reqLevel = 10, favor = 20, unconfirmed = false,
+  bundles = { { itemID = 101, name = "Silver Bar", qty = 10 } } }
+local crateB = { id = 2, short = "Expert Fabrics", reqLevel = 10, favor = 30, unconfirmed = false,
+  bundles = { { itemID = 102, name = "Cured Heavy Hide", qty = 2 } } }
+local crateArt = { id = 3, short = "Artisan Ingots", reqLevel = 10, favor = 40, unconfirmed = true,
+  bundles = { { itemID = 103, name = "Thorium Bar", qty = 20 } } }
+
+local function plan(target, crates, market, bags, live)
+  return ns.PlanPaths({ target = target, level = 60, crates = crates,
+    levelsFor = function(id) return market[id], (live or {})[id] == true end,
+    owned = function(id) return (bags or {})[id] or 0 end })
+end
+
+do -- single leg, estimate
+  local p = plan(100, { crateA }, { [1] = {{price=600, qty=INF}}, [101] = {{price=462, qty=INF}} })[1]
+  local lines = ns.PathLines(p, 1, 100)
+  check("title", lines[1].kind == "title" and plain(lines[1].left) == "1  Journeyman Ingots — 5 crates",
+    plain(lines[1].left))
+  check("title cost", plain(lines[1].right) == "2g 61s 00c", plain(lines[1].right))
+  check("title cheapest flag", lines[1].cheapest == true)
+  check("crate line", find(lines, "detail", "5 crates @ 6s 00c") ~= nil)
+  check("fill line", find(lines, "detail", "fill: 50 Silver Bar @ 4s 62c") ~= nil)
+  check("summary estimate", find(lines, "note", "100 Favor · 2s 61c per Favor · estimate") ~= nil)
+  local btn
+  for _, l in ipairs(lines) do if l.button == "checklive" then btn = l end end
+  check("estimate has check live button", btn ~= nil)
+end
+
+do -- live, with bags
+  local p = plan(100, { crateA }, { [1] = {{price=600, qty=INF}}, [101] = {{price=462, qty=INF}} },
+    { [1] = 2, [101] = 15 }, { [1] = true, [101] = true })[1]
+  local lines = ns.PathLines(p, 1, 100)
+  check("bags crate line", find(lines, "detail", "5 crates (2 in bags) — buy 3 @ 6s 00c") ~= nil)
+  check("bags fill line", find(lines, "detail", "fill: 50 Silver Bar (15 in bags) — buy 35 @ 4s 62c") ~= nil)
+  check("summary live", find(lines, "note", "· live AH price") ~= nil)
+  local btn
+  for _, l in ipairs(lines) do if l.button then btn = l end end
+  check("live path has no button", btn == nil)
+end
+
+do -- everything in bags
+  local p = plan(20, { crateA }, { [1] = {{price=600, qty=INF}}, [101] = {{price=462, qty=INF}} },
+    { [1] = 1, [101] = 10 })[1]
+  local lines = ns.PathLines(p, 1, 20)
+  check("crates all in bags", find(lines, "detail", "1 crate — all in bags") ~= nil)
+  check("fill all in bags", find(lines, "detail", "fill: 10 Silver Bar — all in bags") ~= nil)
+end
+
+do -- two legs
+  local p = plan(1900, { crateA, crateB }, { [1] = {{price=100, qty=30}}, [101] = {{price=10, qty=INF}},
+    [2] = {{price=200, qty=INF}}, [102] = {{price=10, qty=INF}} })
+  local path
+  for _, x in ipairs(p) do if x.firstCrateID == 1 then path = x end end
+  local lines = ns.PathLines(path, 2, 1900)
+  check("two-leg title", plain(lines[1].left) == "2  Journeyman Ingots — 30 crates, then Expert Fabrics — 44 crates",
+    plain(lines[1].left))
+  check("then line", find(lines, "detail", "then, when Journeyman Ingots run out:") ~= nil)
+end
+
+do -- incomplete, with shortfall warning
+  local p = plan(1900, { crateA }, { [1] = {{price=100, qty=30}}, [101] = {{price=10, qty=INF}} })[1]
+  local lines = ns.PathLines(p, 1, 1900)
+  check("reaches warning", find(lines, "warn", "reaches 600 of 1900 Favor — not enough listed") ~= nil)
+  check("listed warning", find(lines, "warn", "only 30 of 95 Journeyman Ingots crates listed") ~= nil)
+  check("incomplete not cheapest", lines[1].cheapest ~= true)
+end
+
+do -- no price
+  local p = plan(100, { crateA }, {})[1]
+  local lines = ns.PathLines(p, 4, 100)
+  check("noprice title", plain(lines[1].left) == "4  Journeyman Ingots" and plain(lines[1].right) == "no estimate")
+  local l = find(lines, "warn", "no estimate, check live")
+  check("noprice check line", l ~= nil and l.button == "checklive")
+end
+
+do -- unconfirmed favor
+  local p = plan(100, { crateArt }, { [3] = {{price=1, qty=INF}}, [103] = {{price=1, qty=INF}} })[1]
+  check("unconfirmed note", find(ns.PathLines(p, 1, 100), "note", "(Favor value unconfirmed)") ~= nil)
+end
+
+do -- item IDs a path needs for a live check
+  local p = plan(100, { crateA }, {})[1]
+  local ids = ns.PathItemIDs(p)
+  table.sort(ids)
+  check("noprice path ids include all bundles", #ids == 2 and ids[1] == 1 and ids[2] == 101)
+end

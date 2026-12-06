@@ -9,5 +9,7 @@
 Parse.lua
 Data.lua
 Planner.lua
+View.lua
 WaylaidCratesMadeEasy.lua
 Market.lua
+Tab.lua
