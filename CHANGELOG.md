@@ -6,7 +6,7 @@
 - **Waylaid Crates tab** on the auction house. Type how much Merchant's Favor you want to earn and get the cheapest paths: which crate type to buy, how many, and which material to fill them with, with the total cost.
   - Crates and materials in your bags reduce what you need to buy.
   - For big targets, a path continues with a second crate type when the first runs out on the auction house.
-  - Prices start as Auctionator estimates, then the top 5 paths are re-priced from live auction house listings, buying through the price levels cheapest first. Any other path can be checked with **Check live**.
+  - Prices start as Auctionator estimates (shown in grey), then the top 5 paths are re-priced from live auction house listings, buying through the price levels cheapest first. **Check live** in the top bar re-prices every path in the list.
   - Warnings when not enough is listed. Crates above your level are left out.
   - **Buy now** opens an Auctionator search for the path's crates and materials.
 
