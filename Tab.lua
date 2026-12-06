@@ -330,6 +330,38 @@ local function CreatePanel()
         bg:SetColorTexture(0, 0, 0, 0.45)
     end
 
+    -- Darker edges that fade out toward the middle, for depth
+    local EDGE_ALPHA, SIDE, TOPBOTTOM = 0.6, 48, 28
+    local dark, clear = { 0, 0, 0, EDGE_ALPHA }, { 0, 0, 0, 0 }
+    local function Shade(orientation, from, to)
+        local t = inset:CreateTexture(nil, "BORDER")
+        t:SetColorTexture(1, 1, 1, 1)
+        if CreateColor and pcall(t.SetGradient, t, orientation,
+                CreateColor(unpack(from)), CreateColor(unpack(to))) then
+            return t
+        end
+        if t.SetGradientAlpha then -- older clients
+            t:SetGradientAlpha(orientation, from[1], from[2], from[3], from[4],
+                to[1], to[2], to[3], to[4])
+            return t
+        end
+        t:Hide()
+        return t
+    end
+    -- HORIZONTAL goes left -> right; VERTICAL goes bottom -> top
+    local left = Shade("HORIZONTAL", dark, clear)
+    left:SetPoint("TOPLEFT", bg, "TOPLEFT"); left:SetPoint("BOTTOMLEFT", bg, "BOTTOMLEFT")
+    left:SetWidth(SIDE)
+    local right = Shade("HORIZONTAL", clear, dark)
+    right:SetPoint("TOPRIGHT", bg, "TOPRIGHT"); right:SetPoint("BOTTOMRIGHT", bg, "BOTTOMRIGHT")
+    right:SetWidth(SIDE)
+    local top = Shade("VERTICAL", clear, dark)
+    top:SetPoint("TOPLEFT", bg, "TOPLEFT"); top:SetPoint("TOPRIGHT", bg, "TOPRIGHT")
+    top:SetHeight(TOPBOTTOM)
+    local bottom = Shade("VERTICAL", dark, clear)
+    bottom:SetPoint("BOTTOMLEFT", bg, "BOTTOMLEFT"); bottom:SetPoint("BOTTOMRIGHT", bg, "BOTTOMRIGHT")
+    bottom:SetHeight(TOPBOTTOM)
+
     -- Column headings, above the dark list background
     local function Heading(text, point, relPoint, x)
         local h = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
