@@ -274,7 +274,7 @@ function Render(message)
                 end
                 specs[#specs + 1] = spec
             end
-            specs[#specs + 1] = { kind = "separator" }
+            if rank < limit then specs[#specs + 1] = { kind = "separator" } end
         end
     end
 
