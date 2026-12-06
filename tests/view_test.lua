@@ -22,8 +22,8 @@ local function find(lines, kind, pattern)
   end
 end
 
--- The crate row of the first leg carries Buy now; the last fill row carries the total
-local function totalLine(lines)
+-- The first crate row carries the total; the last fill row carries Buy now
+local function lastFillLine(lines)
   local last
   for _, l in ipairs(lines) do if l.kind == "detail" and plain(l.left):find("^fill:") then last = l end end
   return last
@@ -52,19 +52,19 @@ do -- single leg, estimate
   check("title", lines[1].kind == "title" and plain(lines[1].left) == "1  Journeyman Ingots — 5 crates",
     plain(lines[1].left))
   check("title has no cost", lines[1].right == nil, tostring(lines[1].right))
-  check("title has check live button (estimate)", lines[1].button == "checklive")
-  local total = totalLine(lines)
-  check("total on the fill row", plain(total.total) == "2g 61s 00c", plain(total.total))
+  check("title has no button (Check live is in the top bar)", lines[1].button == nil)
+  local total = firstCrateLine(lines)
+  check("total on the crate row", plain(total.total) == "2g 61s 00c", plain(total.total))
   check("total cheapest flag", total.cheapest == true)
-  check("fill subtotal stays", plain(total.right) == "2g 31s 00c", plain(total.right))
+  check("crate subtotal stays", plain(total.right) == "30s 00c", plain(total.right))
   check("no Total cost row", find(lines, nil, "Total cost") == nil)
   check("crate line", find(lines, "detail", "5 crates @ 6s 00c") ~= nil)
   check("fill line", find(lines, "detail", "fill: 50 Silver Bar @ 4s 62c") ~= nil)
   check("no Favor summary row", find(lines, nil, "Favor ·") == nil)
-  check("buy now on the crate row", firstCrateLine(lines).button == "buynow")
+  check("buy now on the fill row", lastFillLine(lines).button == "buynow")
   local btn
   for _, l in ipairs(lines) do if l.button == "checklive" then btn = l end end
-  check("estimate has check live button", btn ~= nil)
+  check("no per-path check live button", btn == nil)
 end
 
 do -- live, with bags
@@ -73,7 +73,7 @@ do -- live, with bags
   local lines = ns.PathLines(p, 1, 100)
   check("bags crate line", find(lines, "detail", "5 crates (2 in bags) — buy 3 @ 6s 00c") ~= nil)
   check("bags fill line", find(lines, "detail", "fill: 50 Silver Bar (15 in bags) — buy 35 @ 4s 62c") ~= nil)
-  check("bags total", plain(totalLine(lines).total) == "1g 79s 70c", plain(totalLine(lines).total))
+  check("bags total", plain(firstCrateLine(lines).total) == "1g 79s 70c", plain(firstCrateLine(lines).total))
   local btn
   for _, l in ipairs(lines) do if l.button == "checklive" then btn = l end end
   check("live path has no check live button", btn == nil)
@@ -111,9 +111,9 @@ do -- no price
   local lines = ns.PathLines(p, 4, 100)
   check("noprice title", plain(lines[1].left) == "4  Journeyman Ingots" and plain(lines[1].right) == "no estimate")
   check("noprice has no buy now", lines[1].button == nil)
-  check("noprice has no total", totalLine(lines) == nil)
-  local l = find(lines, "warn", "no estimate, check live")
-  check("noprice check line", l ~= nil and l.button == "checklive")
+  check("noprice has no total", lastFillLine(lines) == nil)
+  local l = find(lines, "warn", "no estimate yet — use Check live")
+  check("noprice hint line without button", l ~= nil and l.button == nil)
 end
 
 do -- unconfirmed favor
@@ -157,27 +157,27 @@ target("99999", 99999); target("1000000", nil)
 do -- nothing listed: never reads as free or "all in bags"
   local p = plan(100, { crateA }, { [1] = {}, [101] = {{price=462, qty=INF}} })[1]
   local lines = ns.PathLines(p, 1, 100)
-  local t = totalLine(lines)
+  local t = firstCrateLine(lines)
   check("nothing listed total", t and t.total == "none listed", t and tostring(t.total))
   check("no 'all in bags' when nothing filled", find(lines, nil, "all in bags") == nil)
-  check("no buy now when nothing listed", firstCrateLine(lines).button == nil and lines[1].button == "checklive")
+  check("no buy now when nothing listed", lastFillLine(lines).button == nil)
 end
 do -- nothing listed after a live check: no pointless Check live button
   local p = plan(100, { crateA }, { [1] = {}, [101] = {{price=462, qty=INF}} }, nil, { [1] = true, [101] = true })[1]
   local lines = ns.PathLines(p, 1, 100)
-  check("live empty path has no buttons", firstCrateLine(lines).button == nil and lines[1].button == nil)
+  check("live empty path has no buttons", lastFillLine(lines).button == nil and lines[1].button == nil)
 end
 
-do -- two legs: Buy now on the first crate row, total on the last fill row
+do -- two legs: total on the first crate row, Buy now on the last fill row
   local p = plan(1900, { crateA, crateB }, { [1] = {{price=100, qty=30}}, [101] = {{price=10, qty=INF}},
     [2] = {{price=200, qty=INF}}, [102] = {{price=10, qty=INF}} })
   local path
   for _, x in ipairs(p) do if x.firstCrateID == 1 then path = x end end
   local lines = ns.PathLines(path, 1, 1900)
-  check("two-leg buy now", firstCrateLine(lines).button == "buynow")
-  local t = totalLine(lines)
-  check("two-leg total on last fill row", plain(t.left):find("Cured Heavy Hide", 1, true) ~= nil
-    and t.total ~= nil, plain(t.left))
+  local b = lastFillLine(lines)
+  check("two-leg buy now on last fill row", b.button == "buynow"
+    and plain(b.left):find("Cured Heavy Hide", 1, true) ~= nil, plain(b.left))
+  check("two-leg total on first crate row", firstCrateLine(lines).total ~= nil)
   local totals = 0
   for _, l in ipairs(lines) do if l.total then totals = totals + 1 end end
   check("only one total", totals == 1)

@@ -27,7 +27,7 @@ You get a ranked list of **paths**. Each path is one crate type and the one mate
 - **Bags count.** Crates and materials you already carry reduce what you need to buy.
 - **Buy now.** Each path has a **Buy now** button that opens Auctionator's Shopping tab with a search for exactly the crates and materials that path needs.
 - **Big targets.** When one crate type runs out on the auction house, the path continues with a second crate type, for example "30 Journeyman Ingots, then 44 Expert Fabrics".
-- **Estimate first, then live prices.** The list appears straight away using Auctionator's prices. The addon then searches the auction house for the top 5 paths and recalculates them by buying through the real listings, cheapest first. Paths marked "estimate" are approximate and may change with how many you need. Click **Check live** to price any of them.
+- **Estimate first, then live prices.** The list appears straight away using Auctionator's prices. The addon then searches the auction house for the top 5 paths and recalculates them by buying through the real listings, cheapest first. Prices shown in grey are still estimates and may change with how many you need. **Check live** (top right) prices every path on screen.
 - **Warnings.** A path shows "only X of Y listed" when the auction house doesn't have enough, and "reaches X of Y Favor" when it can't reach your target at all. Such paths rank below complete paths.
 - **Your level.** Crates you're too low level to fill are left out.
 - **Favor values** come from player reports: white crates give 5, 10 or 15 Favor (Apprentice, Journeyman, Expert) and green crates give 10, 20 or 30. Artisan values (20 and 40) aren't confirmed yet.

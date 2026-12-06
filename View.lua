@@ -3,10 +3,10 @@
 --
 -- A line is { kind = "title"|"detail"|"warn"|"note", left = string,
 --   right = string|nil (subtotal), total = string|nil (the path's total, on
---   its last fill row), cheapest = bool (with total), button = "checklive"|"buynow"|nil }
--- Layout per path: title (Check live while estimated), then per crate type a
--- crate row (the first one carries Buy now) and a fill row (the last one
--- carries the total).
+--   its first crate row), cheapest = bool (with total), button = "buynow"|nil }
+-- Layout per path: title, then per crate type a crate row (the first one
+-- carries the total) and a fill row (the last one carries Buy now).
+-- Check live is a single button in the tab's top bar.
 
 local _, ns = ...
 
@@ -57,28 +57,29 @@ function ns.PathLines(path, rank, target)
 
     if path.status == "noprice" then
         add("title", Title(path, rank), "no estimate")
-        add("warn", "no estimate, check live", nil, { button = "checklive" })
+        add("warn", "no estimate yet — use Check live")
         return lines
     end
     local nothing = path.favor == 0
-    add("title", Title(path, rank), nil, { button = (not path.live) and "checklive" or nil })
+    add("title", Title(path, rank))
 
-    local fillRow
+    local crateRow, fillRow
     for i, leg in ipairs(path.legs) do
         if i == 2 then
             add("detail", "then, when " .. path.legs[1].crate.short .. " run out:")
         end
         local bought = math.max(leg.crateGot, 0)
-        add("detail", BuyText(Plural(leg.crates, "crate"), leg.crates, bought, leg.crateCost),
-            bought > 0 and ns.FormatMoney(leg.crateCost) or nil,
-            { button = (i == 1 and not nothing) and "buynow" or nil })
+        local row = add("detail", BuyText(Plural(leg.crates, "crate"), leg.crates, bought, leg.crateCost),
+            bought > 0 and ns.FormatMoney(leg.crateCost) or nil)
+        crateRow = crateRow or row
         local matTotal = leg.crates * leg.bundle.qty
         fillRow = add("detail", BuyText("fill: " .. matTotal .. " " .. leg.bundle.name, matTotal,
                 math.max(leg.matGot, 0), leg.matCost),
             leg.matGot > 0 and ns.FormatMoney(leg.matCost) or nil)
     end
-    fillRow.total = nothing and "none listed" or ns.FormatMoney(path.cost)
-    fillRow.cheapest = path.cheapest == true
+    crateRow.total = nothing and "none listed" or ns.FormatMoney(path.cost)
+    crateRow.cheapest = path.cheapest == true
+    if not nothing then fillRow.button = "buynow" end
 
     if path.status == "incomplete" then
         add("warn", "reaches " .. path.favor .. " of " .. target .. " Favor — not enough listed")

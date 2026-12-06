@@ -16,7 +16,7 @@ local TOTAL_COLUMN = 150   -- width of the right column (path totals only)
 local COLORS = {
     title = "|cffffffff", cheapest = "|cff40ff40", noprice = "|cff9d9d9d",
     detail = "|cffd0d0d0", warn = "|cffff8040", note = "|cff9d9d9d",
-    total = "|cffffd100",
+    total = "|cffffd100", estimate = "|cff808080",
 }
 local FONTS = {
     title = "GameFontHighlight",
@@ -26,7 +26,7 @@ local LINE_HEIGHTS = { separator = 9 }
 local TOTAL_FONT = "GameFontNormal"
 local SEARCH_CALLER = "Waylaid Crates"
 
-local panel, scrollFrame, content, editBox, statusText, noteText
+local panel, scrollFrame, content, editBox, statusText, noteText, checkButton
 local linePool = {}
 local state = { paths = nil, target = nil, showAll = false, requested = {} }
 
@@ -55,10 +55,37 @@ local function Replan()
     })
 end
 
+-- Paths currently on screen (top 3, or all after "Show all")
+local function ShownPaths()
+    local shown = {}
+    if not state.paths then return shown end
+    local limit = state.showAll and #state.paths or math.min(TOP_SHOWN, #state.paths)
+    for i = 1, limit do shown[i] = state.paths[i] end
+    return shown
+end
+
+-- Items of the shown paths that don't have live prices yet
+local function UncheckedShownItems()
+    local ids, seen = {}, {}
+    for _, path in ipairs(ShownPaths()) do
+        if not path.live then
+            for _, id in ipairs(ns.PathItemIDs(path)) do
+                if not seen[id] and not ns.Market.IsLive(id) then
+                    seen[id] = true
+                    ids[#ids + 1] = id
+                end
+            end
+        end
+    end
+    return ids
+end
+
 local function UpdateStatus()
     if not statusText then return end
     local pending = ns.Market.Pending()
     statusText:SetText(pending > 0 and ("Checking live prices… (" .. pending .. " left)") or "")
+    -- Check live is greyed out while checking, or when everything shown is live
+    checkButton:SetEnabled(pending == 0 and #UncheckedShownItems() > 0)
 end
 
 -- Live-check the items of the top priced paths; re-plan when done. The new
@@ -87,8 +114,10 @@ local function AutoLive()
     UpdateStatus()
 end
 
-local function CheckPath(path)
-    local ids = ns.PathItemIDs(path)
+-- The top-bar Check live button: live-check every path on screen
+local function CheckShown()
+    local ids = UncheckedShownItems()
+    if #ids == 0 then return end
     for _, id in ipairs(ids) do state.requested[id] = true end
     ns.Market.CheckLive(ids, function()
         Replan()
@@ -171,7 +200,8 @@ local function DrawLine(i, y, spec)
     local indent = spec.indent and "      " or ""
     line.left:SetText(indent .. (spec.color or COLORS.detail) .. (spec.left or "") .. "|r")
     -- Three columns: what to buy | crate/material subtotal | path total or button
-    local money = spec.right and ((spec.color or COLORS.detail) .. spec.right .. "|r") or ""
+    local money = spec.right
+        and ((spec.moneyColor or spec.color or COLORS.detail) .. spec.right .. "|r") or ""
     if spec.kind == "detail" then
         line.mid:SetText(money)
         line.right:SetText(spec.total and (spec.totalColor .. spec.total .. "|r") or "")
@@ -211,12 +241,13 @@ function Render(message)
                 if l.kind == "title" and path.status == "noprice" then
                     color = COLORS.noprice
                 end
+                -- Prices stay grey until the path has live AH prices
                 local spec = { kind = l.kind, left = l.left, right = l.right, color = color,
                     indent = l.kind ~= "title", total = l.total,
-                    totalColor = l.cheapest and COLORS.cheapest or COLORS.total }
-                if l.button == "checklive" then
-                    spec.onClick = function() CheckPath(path) end
-                elseif l.button == "buynow" then
+                    moneyColor = (not path.live) and COLORS.estimate or nil,
+                    totalColor = (not path.live) and COLORS.estimate
+                        or (l.cheapest and COLORS.cheapest) or COLORS.total }
+                if l.button == "buynow" then
                     local names = ns.PathBuyNames(path)
                     if HasAuctionator() and #names > 0 then
                         spec.buttonText = "Buy now"
@@ -273,14 +304,20 @@ local function CreatePanel()
     calc:SetText("Calculate")
     calc:SetScript("OnClick", Calculate)
 
+    checkButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    checkButton:SetSize(100, 22)
+    checkButton:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -2)
+    checkButton:SetText("Check live")
+    checkButton:SetScript("OnClick", CheckShown)
+
     statusText = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    statusText:SetPoint("LEFT", calc, "RIGHT", 12, 0)
+    statusText:SetPoint("RIGHT", checkButton, "LEFT", -10, 0)
 
     noteText = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     noteText:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -6)
 
     scrollFrame = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
-    scrollFrame:SetPoint("TOPLEFT", 8, -38)
+    scrollFrame:SetPoint("TOPLEFT", 8, -54)
     scrollFrame:SetPoint("BOTTOMRIGHT", -30, 8)
 
     -- Dark background only behind the list of paths, so the target row sits
@@ -289,6 +326,16 @@ local function CreatePanel()
     listBg:SetPoint("TOPLEFT", scrollFrame, "TOPLEFT", -6, 6)
     listBg:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
     listBg:SetColorTexture(0, 0, 0, 0.45)
+
+    -- Column headings, above the dark list background
+    local function Heading(text, point, relPoint, x)
+        local h = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        h:SetPoint(point, scrollFrame, relPoint, x, 10)
+        h:SetText(text)
+    end
+    Heading("What to buy", "BOTTOMLEFT", "TOPLEFT", 4)
+    Heading("Cost", "BOTTOMRIGHT", "TOPRIGHT", -TOTAL_COLUMN)
+    Heading("Total", "BOTTOMRIGHT", "TOPRIGHT", -4)
     content = CreateFrame("Frame", nil, scrollFrame)
     content:SetSize(1, 1)
     scrollFrame:SetScrollChild(content)
