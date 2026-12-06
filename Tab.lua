@@ -11,6 +11,7 @@ local AUTO_LIVE = 5        -- paths live-checked automatically
 local DEFAULT_TARGET = 100
 local LINE_HEIGHT = 16
 local BUTTON_WIDTH = 90
+local TOTAL_COLUMN = 150   -- width of the right column (path totals only)
 
 local COLORS = {
     title = "|cffffffff", cheapest = "|cff40ff40", noprice = "|cff9d9d9d",
@@ -142,6 +143,10 @@ local function GetLine(i)
     line.sub:SetPoint("LEFT", line.left, "RIGHT", 10, 0)
     line.sub:SetJustifyH("LEFT")
     line.right:SetJustifyH("RIGHT")
+    -- Middle column: crate and material subtotals, kept apart from the total
+    line.mid = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    line.mid:SetPoint("RIGHT", line, "RIGHT", -TOTAL_COLUMN, 0)
+    line.mid:SetJustifyH("RIGHT")
     line.sep = line:CreateTexture(nil, "ARTWORK")
     line.sep:SetHeight(1)
     line.sep:SetPoint("LEFT", 4, 0)
@@ -162,13 +167,23 @@ local function DrawLine(i, y, spec)
     local font = FONTS[spec.kind] or "GameFontHighlight"
     line.left:SetFontObject(font)
     line.right:SetFontObject(font)
+    line.mid:SetFontObject(font)
     line:ClearAllPoints()
     line:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
     line:SetPoint("RIGHT", content, "RIGHT", 0, 0)
     local indent = spec.indent and "      " or ""
     line.left:SetText(indent .. (spec.color or COLORS.detail) .. (spec.left or "") .. "|r")
     line.sub:SetText(spec.sub or "")
-    line.right:SetText(spec.right and ((spec.color or COLORS.detail) .. spec.right .. "|r") or "")
+    -- Detail lines (crate/material subtotals) go in the middle column; the
+    -- right column is reserved for each path's total
+    local money = spec.right and ((spec.color or COLORS.detail) .. spec.right .. "|r") or ""
+    if spec.kind == "detail" then
+        line.mid:SetText(money)
+        line.right:SetText("")
+    else
+        line.mid:SetText("")
+        line.right:SetText(money)
+    end
     if spec.onClick then
         line.button:SetText(spec.buttonText or "Check live")
         line.button:SetScript("OnClick", spec.onClick)
