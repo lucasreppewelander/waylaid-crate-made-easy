@@ -25,6 +25,7 @@ Open the auction house and click the **Waylaid Crates** tab. Type how much Merch
 You get a ranked list of **paths**. Each path is one crate type and the one material to fill it with, for example "5 Journeyman Ingots crates + 50 Silver Bar". It shows how many crates and how much material to buy, what each costs, and the total. The cheapest path is green.
 
 - **Bags count.** Crates and materials you already carry reduce what you need to buy.
+- **Buy now.** Each path has a **Buy now** button that opens Auctionator's Shopping tab with a search for exactly the crates and materials that path needs.
 - **Big targets.** When one crate type runs out on the auction house, the path continues with a second crate type, for example "30 Journeyman Ingots, then 44 Expert Fabrics".
 - **Estimate first, then live prices.** The list appears straight away using Auctionator's prices. The addon then searches the auction house for the top 5 paths and recalculates them by buying through the real listings, cheapest first. Paths marked "estimate" are approximate and may change with how many you need. Click **Check live** to price any of them.
 - **Warnings.** A path shows "only X of Y listed" when the auction house doesn't have enough, and "reaches X of Y Favor" when it can't reach your target at all. Such paths rank below complete paths.

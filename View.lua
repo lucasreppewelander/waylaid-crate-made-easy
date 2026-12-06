@@ -1,8 +1,8 @@
 -- Pure text for the Waylaid Crates tab: turns a planned path into display
 -- lines. No WoW API calls here (tests/view_test.lua). Tab.lua draws the lines.
 --
--- A line is { kind = "title"|"detail"|"warn"|"note", left = string,
---   right = string|nil, cheapest = bool (title only), button = "checklive"|nil }
+-- A line is { kind = "title"|"detail"|"total"|"warn"|"note", left = string,
+--   right = string|nil, cheapest = bool (total only), button = "checklive"|"buynow"|nil }
 
 local _, ns = ...
 
@@ -48,14 +48,12 @@ function ns.PathLines(path, rank, target)
         return line
     end
 
-    add("title", Title(path, rank),
-        path.status == "noprice" and "no estimate" or ns.FormatMoney(path.cost),
-        { cheapest = path.cheapest == true })
-
     if path.status == "noprice" then
+        add("title", Title(path, rank), "no estimate")
         add("warn", "no estimate, check live", nil, { button = "checklive" })
         return lines
     end
+    add("title", Title(path, rank), nil, { button = "buynow" })
 
     for i, leg in ipairs(path.legs) do
         if i == 2 then
@@ -69,6 +67,8 @@ function ns.PathLines(path, rank, target)
                 math.max(leg.matGot, 0), leg.matCost),
             leg.matGot > 0 and ns.FormatMoney(leg.matCost) or nil)
     end
+
+    add("total", "Total cost", ns.FormatMoney(path.cost), { cheapest = path.cheapest == true })
 
     if path.status == "incomplete" then
         add("warn", "reaches " .. path.favor .. " of " .. target .. " Favor — not enough listed")
@@ -122,4 +122,16 @@ function ns.PathItemIDs(path)
         end
     end
     return ids
+end
+
+-- Exact item names to search for with "Buy now": each crate type and fill
+-- material the path still needs to buy (skipping what the bags cover).
+function ns.PathBuyNames(path)
+    local names = {}
+    if path.status == "noprice" then return names end
+    for _, leg in ipairs(path.legs) do
+        if leg.cratesToBuy > 0 then names[#names + 1] = leg.crate.name end
+        if leg.matToBuy > 0 then names[#names + 1] = leg.bundle.name end
+    end
+    return names
 end

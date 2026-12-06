@@ -15,7 +15,14 @@ local BUTTON_WIDTH = 90
 local COLORS = {
     title = "|cffffffff", cheapest = "|cff40ff40", noprice = "|cff9d9d9d",
     detail = "|cffd0d0d0", warn = "|cffff8040", note = "|cff9d9d9d",
+    total = "|cffffd100",
 }
+local FONTS = {
+    title = "GameFontHighlight", total = "GameFontNormalLarge",
+    detail = "GameFontHighlightSmall", warn = "GameFontHighlightSmall", note = "GameFontHighlightSmall",
+}
+local LINE_HEIGHTS = { total = 22, separator = 9 }
+local SEARCH_CALLER = "Waylaid Crates"
 
 local panel, scrollFrame, content, editBox, statusText, noteText
 local linePool = {}
@@ -34,7 +41,7 @@ end
 -- Planning
 ---------------------------------------------------------------------------
 
-local Render -- forward
+local Render, BuyNow -- forward
 
 local function Replan()
     if not state.target then return end
@@ -88,6 +95,14 @@ local function CheckPath(path)
     UpdateStatus()
 end
 
+-- Open Auctionator's Shopping tab with an exact search for each item name.
+function BuyNow(names)
+    local ok, err = pcall(Auctionator.API.v1.MultiSearchExact, SEARCH_CALLER, names)
+    if not ok then
+        Render("Couldn't start the Auctionator search: " .. tostring(err))
+    end
+end
+
 local function Calculate()
     local n = tonumber(editBox:GetText())
     if not n or n <= 0 then
@@ -120,6 +135,11 @@ local function GetLine(i)
     line.right = line:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     line.right:SetPoint("RIGHT", -4, 0)
     line.right:SetJustifyH("RIGHT")
+    line.sep = line:CreateTexture(nil, "ARTWORK")
+    line.sep:SetHeight(1)
+    line.sep:SetPoint("LEFT", 4, 0)
+    line.sep:SetPoint("RIGHT", -4, 0)
+    line.sep:SetColorTexture(0.6, 0.5, 0.25, 0.6)
     line.button = CreateFrame("Button", nil, line, "UIPanelButtonTemplate")
     line.button:SetSize(BUTTON_WIDTH, LINE_HEIGHT + 2)
     line.button:SetPoint("RIGHT", line.right, "LEFT", -8, 0)
@@ -129,6 +149,12 @@ end
 
 local function DrawLine(i, y, spec)
     local line = GetLine(i)
+    local height = LINE_HEIGHTS[spec.kind] or LINE_HEIGHT
+    line:SetHeight(height)
+    line.sep:SetShown(spec.kind == "separator")
+    local font = FONTS[spec.kind] or "GameFontHighlight"
+    line.left:SetFontObject(font)
+    line.right:SetFontObject(font)
     line:ClearAllPoints()
     line:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
     line:SetPoint("RIGHT", content, "RIGHT", 0, 0)
@@ -143,6 +169,7 @@ local function DrawLine(i, y, spec)
         line.button:Hide()
     end
     line:Show()
+    return height
 end
 
 function Render(message)
@@ -163,17 +190,25 @@ function Render(message)
             local path = state.paths[rank]
             for _, l in ipairs(ns.PathLines(path, rank, state.target)) do
                 local color = COLORS[l.kind]
-                if l.kind == "title" then
-                    color = l.cheapest and COLORS.cheapest
-                        or (path.status == "noprice" and COLORS.noprice) or COLORS.title
+                if l.kind == "title" and path.status == "noprice" then
+                    color = COLORS.noprice
+                elseif l.kind == "total" and l.cheapest then
+                    color = COLORS.cheapest
                 end
-                local spec = { left = l.left, right = l.right, color = color, indent = l.kind ~= "title" }
+                local spec = { kind = l.kind, left = l.left, right = l.right, color = color,
+                    indent = l.kind ~= "title" and l.kind ~= "total" }
                 if l.button == "checklive" then
                     spec.onClick = function() CheckPath(path) end
+                elseif l.button == "buynow" then
+                    local names = ns.PathBuyNames(path)
+                    if HasAuctionator() and #names > 0 then
+                        spec.buttonText = "Buy now"
+                        spec.onClick = function() BuyNow(names) end
+                    end
                 end
                 specs[#specs + 1] = spec
             end
-            specs[#specs + 1] = { left = "" }
+            specs[#specs + 1] = { kind = "separator" }
         end
         if limit < #state.paths then
             specs[#specs + 1] = {
@@ -186,8 +221,7 @@ function Render(message)
 
     local y = 0
     for i, spec in ipairs(specs) do
-        DrawLine(i, y, spec)
-        y = y + LINE_HEIGHT + 2
+        y = y + DrawLine(i, y, spec) + 2
     end
     for i = #specs + 1, #linePool do linePool[i]:Hide() end
     content:SetHeight(math.max(y, 1))

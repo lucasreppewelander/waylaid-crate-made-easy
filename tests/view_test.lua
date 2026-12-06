@@ -23,9 +23,9 @@ local function find(lines, kind, pattern)
 end
 
 local INF = math.huge
-local crateA = { id = 1, short = "Journeyman Ingots", reqLevel = 10, favor = 20, unconfirmed = false,
+local crateA = { id = 1, short = "Journeyman Ingots", name = "Waylaid Crate: Journeyman Ingots", reqLevel = 10, favor = 20, unconfirmed = false,
   bundles = { { itemID = 101, name = "Silver Bar", qty = 10 } } }
-local crateB = { id = 2, short = "Expert Fabrics", reqLevel = 10, favor = 30, unconfirmed = false,
+local crateB = { id = 2, short = "Expert Fabrics", name = "Waylaid Crate: Expert Fabrics", reqLevel = 10, favor = 30, unconfirmed = false,
   bundles = { { itemID = 102, name = "Cured Heavy Hide", qty = 2 } } }
 local crateArt = { id = 3, short = "Artisan Ingots", reqLevel = 10, favor = 40, unconfirmed = true,
   bundles = { { itemID = 103, name = "Thorium Bar", qty = 20 } } }
@@ -41,8 +41,11 @@ do -- single leg, estimate
   local lines = ns.PathLines(p, 1, 100)
   check("title", lines[1].kind == "title" and plain(lines[1].left) == "1  Journeyman Ingots — 5 crates",
     plain(lines[1].left))
-  check("title cost", plain(lines[1].right) == "2g 61s 00c", plain(lines[1].right))
-  check("title cheapest flag", lines[1].cheapest == true)
+  check("title has no cost", lines[1].right == nil, tostring(lines[1].right))
+  check("title buy now button", lines[1].button == "buynow")
+  local total = find(lines, "total", "Total cost")
+  check("total line", total ~= nil and plain(total.right) == "2g 61s 00c", total and plain(total.right))
+  check("total cheapest flag", total.cheapest == true)
   check("crate line", find(lines, "detail", "5 crates @ 6s 00c") ~= nil)
   check("fill line", find(lines, "detail", "fill: 50 Silver Bar @ 4s 62c") ~= nil)
   check("summary estimate", find(lines, "note", "100 Favor · 2s 61c per Favor · estimate") ~= nil)
@@ -59,8 +62,8 @@ do -- live, with bags
   check("bags fill line", find(lines, "detail", "fill: 50 Silver Bar (15 in bags) — buy 35 @ 4s 62c") ~= nil)
   check("summary live", find(lines, "note", "· live AH price") ~= nil)
   local btn
-  for _, l in ipairs(lines) do if l.button then btn = l end end
-  check("live path has no button", btn == nil)
+  for _, l in ipairs(lines) do if l.button == "checklive" then btn = l end end
+  check("live path has no check live button", btn == nil)
 end
 
 do -- everything in bags
@@ -94,6 +97,8 @@ do -- no price
   local p = plan(100, { crateA }, {})[1]
   local lines = ns.PathLines(p, 4, 100)
   check("noprice title", plain(lines[1].left) == "4  Journeyman Ingots" and plain(lines[1].right) == "no estimate")
+  check("noprice has no buy now", lines[1].button == nil)
+  check("noprice has no total", find(lines, "total", "Total cost") == nil)
   local l = find(lines, "warn", "no estimate, check live")
   check("noprice check line", l ~= nil and l.button == "checklive")
 end
@@ -108,4 +113,20 @@ do -- item IDs a path needs for a live check
   local ids = ns.PathItemIDs(p)
   table.sort(ids)
   check("noprice path ids include all bundles", #ids == 2 and ids[1] == 1 and ids[2] == 101)
+end
+
+do -- names to search for "Buy now": only what still needs buying
+  local p = plan(100, { crateA }, { [1] = {{price=600, qty=INF}}, [101] = {{price=462, qty=INF}} },
+    { [1] = 5 })[1]
+  local names = ns.PathBuyNames(p)
+  check("buy names skip crates fully in bags", #names == 1 and names[1] == "Silver Bar",
+    table.concat(names, ", "))
+  local p2 = plan(1900, { crateA, crateB }, { [1] = {{price=100, qty=30}}, [101] = {{price=10, qty=INF}},
+    [2] = {{price=200, qty=INF}}, [102] = {{price=10, qty=INF}} })
+  local two
+  for _, x in ipairs(p2) do if x.firstCrateID == 1 then two = x end end
+  local n2 = ns.PathBuyNames(two)
+  check("buy names for two legs", #n2 == 4 and n2[1] == "Waylaid Crate: Journeyman Ingots"
+    and n2[2] == "Silver Bar" and n2[3] == "Waylaid Crate: Expert Fabrics" and n2[4] == "Cured Heavy Hide",
+    table.concat(n2, ", "))
 end

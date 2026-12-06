@@ -8,6 +8,7 @@
   - For big targets, a path continues with a second crate type when the first runs out on the auction house.
   - Prices start as Auctionator estimates, then the top 5 paths are re-priced from live auction house listings, buying through the price levels cheapest first. Any other path can be checked with **Check live**.
   - Warnings when not enough is listed. Crates above your level are left out.
+  - **Buy now** opens an Auctionator search for the path's crates and materials.
 
 ## v1.0.3 (2026-11-10)
 
